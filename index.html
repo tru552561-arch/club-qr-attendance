@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Club QR Attendance App</title>
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      margin: 0;
+      padding: 14px;
+    }
+    .app {
+      max-width: 460px;
+      margin: auto;
+      background: #1e293b;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .header h2 { margin: 0; font-size: 19px; color: #38bdf8; }
+    .badge {
+      background: #0f172a;
+      border: 1px solid #334155;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #a5f3fc;
+    }
+    .install-banner {
+      display: none;
+      background: #1d4ed8;
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .install-banner button {
+      background: #ffffff;
+      color: #1e3a8a;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .nav button {
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .nav button.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    label { display: block; margin-top: 10px; font-size: 13px; color: #cbd5e1; }
+    input {
+      width: 100%;
+      padding: 11px;
+      margin-top: 5px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 15px;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      margin-top: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: bold;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .btn-green {
+      width: 100%;
+      padding: 12px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 10px;
+      background: #16a34a;
+      color: #fff;
+      font-weight: bold;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    #reader {
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      margin-bottom: 12px;
+    }
+    .status {
+      padding: 12px;
+      border-radius: 10px;
+      text-align: center;
+      font-weight: bold;
+      background: #334155;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    .ok { background: #14532d; color: #86efac; }
+    .err { background: #7f1d1d; color: #fca5a5; }
+    .info { background: #1e3a8a; color: #bfdbfe; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { padding: 8px; border-bottom: 1px solid #334155; text-align: left; }
+    th { color: #94a3b8; }
+    .profile-card {
+      background: #0f172a;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h2>📱 Club QR App</h2>
+    <div class="badge" id="headerUser">No Profile</div>
+  </div>
+
+  <div id="installBanner" class="install-banner">
+    <span>මේ App එක Phone එකට Install කරගන්න:</span>
+    <button id="installBtn">Install App</button>
+  </div>
+
+  <div class="nav">
+    <button id="tab-scan" class="active" onclick="switchTab('scan')">📷 Scan QR</button>
+    <button id="tab-profile" onclick="switchTab('profile')">👤 Profile</button>
+    <button id="tab-records" onclick="switchTab('records')">📊 Excel/Log</button>
+  </div>
+
+  <div id="sec-scan" class="section active">
+    <div id="profileWarning" class="status info">
+      කරුණාකර පළමුව <strong>Profile</strong> tab එකෙන් ඔබගේ Account / Profile එක හදාගන්න.
+    </div>
+    <div id="reader"></div>
+    <div id="scanStatus" class="status">Screen එකේ පෙන්නන QR Code එක Camera එකට අල්ලන්න...</div>
+  </div>
+
+  <div id="sec-profile" class="section">
+    <div class="profile-card" id="currentProfileView">
+      තාම Profile එකක් හදලා නෑ.
+    </div>
+    <label>Full Name (සම්පූර්ණ නම)</label>
+    <input type="text" id="pName" placeholder="උදා: Tharusha Nirmal" />
+
+    <label>Member ID / Reg No</label>
+    <input type="text" id="pId" placeholder="උදා: CLB-015" />
+
+    <label>Group / Batch / Class</label>
+    <input type="text" id="pGroup" placeholder="උදා: Batch 02" />
+
+    <button class="btn-primary" onclick="saveProfile()">💾 Save My Profile</button>
+  </div>
+
+  <div id="sec-records" class="section">
+    <button class="btn-green" onclick="exportExcel()">📥 Export & Open Excel (.xlsx)</button>
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Name</th><th>ID</th><th>Session</th></tr>
+      </thead>
+      <tbody id="recordsBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const PROFILE_KEY = "club_self_profile_v1";
+  const ATTENDANCE_KEY = "club_self_qr_attendance_v1";
+
+  let deferredPrompt = null;
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById("installBanner").style.display = "flex";
+  });
+
+  document.getElementById("installBtn").addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    document.getElementById("installBanner").style.display = "none";
+  });
+
+  function getTodayStr() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function getExpectedTodayQR() {
+    return `CLUB-ATT-${getTodayStr()}`;
+  }
+
+  function getMonthKey() {
+    const d = new Date();
+    return `${d.getFullYear()}_${d.toLocaleString("en-US", { month: "long" })}`;
+  }
+
+  function getProfile() {
+    return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+  }
+
+  function refreshProfileUI() {
+    const p = getProfile();
+    const badge = document.getElementById("headerUser");
+    const view = document.getElementById("currentProfileView");
+    const warn = document.getElementById("profileWarning");
+
+    if (p) {
+      badge.innerText = `${p.id}`;
+      view.innerHTML = `
+        <strong>✅ Active Profile</strong><br/>
+        Name: <b>${p.name}</b><br/>
+        ID: <b>${p.id}</b><br/>
+        Group: <b>${p.group || "-"}</b>
+      `;
+      document.getElementById("pName").value = p.name;
+      document.getElementById("pId").value = p.id;
+      document.getElementById("pGroup").value = p.group || "";
+      warn.style.display = "none";
+    } else {
+      badge.innerText = "No Profile";
+      view.innerHTML = "තාම Profile එකක් හදලා නෑ.";
+      warn.style.display = "block";
+    }
+  }
+
+  function saveProfile() {
+    const name = document.getElementById("pName").value.trim();
+    const id = document.getElementById("pId").value.trim().toUpperCase();
+    const group = document.getElementById("pGroup").value.trim();
+
+    if (!name || !id) {
+      alert("කරුණාකර Name සහ Member ID ඇතුළත් කරන්න!");
+      return;
+    }
+
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ name, id, group }));
+    refreshProfileUI();
+    alert("✅ Profile එක සාර්ථකව save වුණා! දැන් QR එක scan කරන්න පුළුවන්.");
+    switchTab("scan");
+  }
+
+  let html5QrCode = null;
+  let scannerRunning = false;
+  let scanCooldown = false;
+
+  async function startCamera() {
+    if (scannerRunning) return;
+    const statusEl = document.getElementById("scanStatus");
+    html5QrCode = new Html5Qrcode("reader");
+    try {
+      await html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        onQrScanned
+      );
+      scannerRunning = true;
+      statusEl.className = "status";
+      statusEl.innerText = `Camera Ready! අද QR Code (${getExpectedTodayQR()}) scan කරන්න.`;
+    } catch (e) {
+      statusEl.className = "status err";
+      statusEl.innerText = "Camera open කරන්න බැරි වුණා (HTTPS හෝ Camera permission check කරන්න).";
+    }
+  }
+
+  async function stopCamera() {
+    if (html5QrCode && scannerRunning) {
+      await html5QrCode.stop();
+      await html5QrCode.clear();
+      scannerRunning = false;
+    }
+  }
+
+  function onQrScanned(decodedText) {
+    if (scanCooldown) return;
+    scanCooldown = true;
+    setTimeout(() => { scanCooldown = false; }, 2000);
+
+    const statusEl = document.getElementById("scanStatus");
+    const profile = getProfile();
+
+    if (!profile) {
+      statusEl.className = "status err";
+      statusEl.innerText = "❌ පළමුව Profile tab එකෙන් ඔබගේ account එක හදන්න!";
+      return;
+    }
+
+    const scannedValue = decodedText.trim();
+    const expectedToday = getExpectedTodayQR();
+
+    if (scannedValue !== expectedToday) {
+      statusEl.className = "status err";
+      statusEl.innerText = `❌ වැරදි/පරණ QR එකක්! අද QR එක: ${expectedToday}`;
+      return;
+    }
+
+    const today = getTodayStr();
+    const monthKey = getMonthKey();
+    const allData = JSON.parse(localStorage.getItem(ATTENDANCE_KEY) || "{}");
+    if (!allData[monthKey]) allData[monthKey] = [];
+
+    const alreadyMarked = allData[monthKey].some(
+      r => r.Date === today && r.Member_ID === profile.id
+    );
+
+    if (alreadyMarked) {
+      statusEl.className = "status err";
+      statusEl.innerText = `⚠️ ${profile.name} (${profile.id}) අද දවසේ attendance දැනටමත් mark කර ඇත!`;
+      return;
+    }
+
+    const nowTime = new Date().toTimeString().slice(0, 8);
+    allData[monthKey].push({
+      Month: monthKey,
+      Date: today,
+      Time: nowTime,
+      Member_ID: profile.id,
+      Name: profile.name,
+      Group: profile.group || "-",
+      Session_QR: scannedValue,
+      Status: "Present"
+    });
+
+    localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(allData));
+    statusEl.className = "status ok";
+    statusEl.innerText = `✅ Attendance Marked! ${profile.name} (${profile.id}) - ${today} ${nowTime}`;
+    renderRecords();
+  }
+
+  function renderRecords() {
+    const allData = JSON.parse(localStorage.getItem(ATTENDANCE_KEY) || "{}");
+    const rows = [];
+    Object.keys(allData).forEach(m => {
+      allData[m].forEach(r => rows.push(r));
+    });
+
+    const tbody = document.getElementById("recordsBody");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="4">තාම attendance records නෑ.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.reverse().map(r => `
+      <tr>
+        <td>${r.Date}<br/><small>${r.Time}</small></td>
+        <td>${r.Name}</td>
+        <td>${r.Member_ID}</td>
+        <td><small>${r.Session_QR}</small></td>
+      </tr>
+    `).join("");
+  }
+
+  function exportExcel() {
+    const allData = JSON.parse(localStorage.getItem(ATTENDANCE_KEY) || "{}");
+    const months = Object.keys(allData);
+    if (!months.length) {
+      alert("Excel file එකට export කරන්න records තාම නෑ!");
+      return;
+    }
+    const wb = XLSX.utils.book_new();
+    months.forEach(m => {
+      const ws = XLSX.utils.json_to_sheet(allData[m]);
+      XLSX.utils.book_append_sheet(wb, ws, m.slice(0, 31));
+    });
+    XLSX.writeFile(wb, "Club_Member_QR_Attendance.xlsx");
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+
+    document.getElementById(`tab-${tabName}`).classList.add("active");
+    document.getElementById(`sec-${tabName}`).classList.add("active");
+
+    if (tabName === "scan") {
+      startCamera();
+    } else {
+      stopCamera();
+    }
+    if (tabName === "records") {
+      renderRecords();
+    }
+  }
+
+  refreshProfileUI();
+  renderRecords();
+  startCamera();
+</script>
+</body>
+</html>
